@@ -1,3 +1,29 @@
+# dependencies
 node_modules
+
+# Next.js build output
 .next
+out
+
+# secrets: never commit these
+.env
 .env.local
+.env.*.local
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# deployment
+.vercel
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode
+.idea
