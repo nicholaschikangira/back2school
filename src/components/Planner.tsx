@@ -41,7 +41,7 @@ export default function Planner({ initial, email = null }: { initial: Item[]; em
   const [kpi, setKpi] = useState<Kpi>(null);
   const [q, setQ] = useState(""); const [cat, setCat] = useState("All");
   const [growthPct, setG] = useState(10); const [safetyPct, setS] = useState(15);
-  const [err, setErr] = useState("");
+  const [err, setErr] = useState(""); const [limit, setLimit] = useState(40);
   const [edits, setEdits] = useState<Record<string, Edit>>({}); const [log, setLog] = useState<Activity[]>([]);
   const [move, setMove] = useState<Movement | null>(null); const [file, setFile] = useState<File | null>(null); const [ready, setReady] = useState(false);
   const [ai, setAi] = useState<{ open: boolean; busy: boolean; list: AiInsight[]; err: string }>({ open: false, busy: false, list: [], err: "" });
@@ -136,17 +136,18 @@ export default function Planner({ initial, email = null }: { initial: Item[]; em
       </aside>
 
       <main className="min-w-0 flex-1 p-4 lg:p-6">
-        <nav className="mb-4 flex gap-2 overflow-x-auto lg:hidden" aria-label="Views">{NAV.map((n) => (
+        <nav className="sticky top-0 z-20 -mx-4 mb-4 flex items-center gap-2 overflow-x-auto bg-bg/95 px-4 py-2 backdrop-blur lg:hidden" aria-label="Views">
+          <Image src="/first-pack-logo.png" alt="First Pack" width={160} height={87} className="h-8 w-auto shrink-0 rounded-md bg-white p-0.5" />{NAV.map((n) => (
           <button key={n.id} onClick={() => { setView(n.id); setKpi(null); }} aria-current={view === n.id}
             className={`shrink-0 rounded-lg px-3 py-1.5 text-sm ${view === n.id ? "bg-head text-white" : "border border-line text-muted"}`}>{n.label}</button>))}</nav>
         <header className="mb-5 flex flex-wrap items-center gap-3">
-          <h1 className="mr-auto text-xl font-semibold">Back-To-School Inventory Planner</h1>
+          <h1 className="mr-auto w-full text-lg font-semibold sm:w-auto sm:text-xl">Back-To-School Inventory Planner</h1>
           <input aria-label="Search" placeholder="Search SKU or item" value={q} onChange={(e) => setQ(e.target.value)}
-            className="w-56 rounded-lg border border-line bg-panel px-3 py-2 text-sm placeholder:text-muted" />
-          <label className="cursor-pointer rounded-lg border border-brand px-4 py-2 text-sm text-brand hover:bg-brand/10">
+            className="w-full rounded-lg sm:w-56 border border-line bg-panel px-3 py-2 text-sm placeholder:text-muted" />
+          <label className="cursor-pointer rounded-lg border border-brand px-3 py-1.5 text-sm text-brand hover:bg-brand/10 sm:px-4 sm:py-2">
             Upload report<input type="file" accept=".xlsx" hidden onChange={(e) => upload(e.target.files?.[0])} /></label>
-          <button onClick={() => (ai.list.length || ai.busy ? setAi((a) => ({ ...a, open: !a.open })) : askAi())} className="rounded-lg border border-brand px-4 py-2 text-sm text-brand hover:bg-brand/10">Insights</button>
-          <button onClick={report} className="rounded-lg border border-brand px-4 py-2 text-sm text-brand hover:bg-brand/10">Download report</button>
+          <button onClick={() => (ai.list.length || ai.busy ? setAi((a) => ({ ...a, open: !a.open })) : askAi())} className="rounded-lg border border-brand px-3 py-1.5 text-sm text-brand hover:bg-brand/10 sm:px-4 sm:py-2">Insights</button>
+          <button onClick={report} className="rounded-lg border border-brand px-3 py-1.5 text-sm text-brand hover:bg-brand/10 sm:px-4 sm:py-2">Download report</button>
           {email && <button onClick={() => db?.auth.signOut()} className="text-xs text-muted underline">Sign out ({email})</button>}
         </header>
         {ai.open && <section aria-label="Insights" className="mb-5 rounded-xl border border-line bg-panel p-4">
@@ -183,8 +184,12 @@ export default function Planner({ initial, email = null }: { initial: Item[]; em
           <p className="rounded-xl border border-dashed border-line p-10 text-center text-muted">Upload your Back To School report (.xlsx) to start planning.</p>
         ) : shown.length === 0 ? (
           <p className="rounded-xl border border-dashed border-line p-10 text-center text-muted">Nothing matches. Clear the filter or search.</p>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border border-line bg-panel lg:overflow-x-clip">
+          ) : (
+          <><ul className="space-y-3 md:hidden" aria-label="Items">
+            {shown.slice(0, limit).map((r) => <Card key={r.sku} r={r} showIssues={view === "quality" || kpi === "issues"} edit={(p) => setEdit(r.sku, p)} note={(t) => note(r.sku, t)} />)}
+            {shown.length > limit && <li><button onClick={() => setLimit(limit + 40)} className="w-full rounded-xl border border-brand py-3 text-sm text-brand">Show more ({shown.length - limit} left)</button></li>}
+          </ul>
+          <div className="hidden overflow-x-auto rounded-xl border border-line bg-panel md:block lg:overflow-x-clip">
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-slate-200"><tr>
                 {["SKU", "Title", "Category", "Nov–Feb sales", "Stock", "Cover", "Suggested order", "Order status", "Status"].map((h, i) =>
@@ -192,7 +197,7 @@ export default function Planner({ initial, email = null }: { initial: Item[]; em
               <tbody>{shown.slice(0, 300).map((r) => <Line key={r.sku} r={r} showIssues={view === "quality" || kpi === "issues"} edit={(p) => setEdit(r.sku, p)} note={(t) => note(r.sku, t)} />)}</tbody>
             </table>
             {shown.length > 300 && <p className="p-3 text-xs text-muted">Showing the first 300. Use search or filters to narrow.</p>}
-          </div>)}
+          </div></>)}
       </main>
     </div>
   );
@@ -216,4 +221,29 @@ function Line({ r, showIssues, edit, note }: { r: R; showIssues: boolean; edit: 
         {[...new Set(["", r.orderStatus, ...STATUSES])].map((x) => <option key={x} value={x}>{x || "—"}</option>)}</select></td>
       <td className="px-2 py-2.5"><span className={`rounded-full px-2.5 py-1 text-xs ${PILL[r.status]}`}>{r.status.replace(/_/g, " ").toLowerCase()}</span></td>
     </tr>);
+}
+
+function Card({ r, showIssues, edit, note }: { r: R; showIssues: boolean; edit: (p: Partial<Edit>) => void; note: (t: string) => void }) {
+  const f = "mt-1 w-full rounded-lg border border-line bg-bg px-2 py-2 text-base text-white";
+  return (
+    <li className="rounded-xl border border-line bg-panel p-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0"><div className="text-sm font-medium text-brand">{r.description}</div><div className="text-xs text-muted">{r.sku} · {r.category}</div></div>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs ${PILL[r.status]}`}>{r.status.replace(/_/g, " ").toLowerCase()}</span>
+      </div>
+      <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+        {[["Nov–Feb sales", fmt(r.sales)], ["Stock", fmt(r.stock)], ["Cover", r.cover === null ? "—" : `${Math.round(r.cover * 100)}%`]].map(([k, v]) => (
+          <div key={k} className="rounded-lg bg-bg/60 py-2"><dt className="text-[11px] text-muted">{k}</dt><dd className="text-sm font-medium">{v}</dd></div>))}
+      </dl>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <label className="text-xs text-muted">Suggested order
+          <input type="number" min={0} inputMode="numeric" value={r.planned} title={`System suggestion: ${r.suggested.toLocaleString()}`}
+            onChange={(e) => edit({ qty: e.target.value === "" ? undefined : +e.target.value })} onBlur={() => r.e.qty !== undefined && note(`Order quantity set to ${r.e.qty.toLocaleString()}`)}
+            className={`${f} ${r.e.qty !== undefined ? "border-brand" : ""}`} /></label>
+        <label className="text-xs text-muted">Order status
+          <select value={r.orderStatus} onChange={(e) => { edit({ status: e.target.value }); note(`Status set to ${e.target.value || "none"}`); }} className={f}>
+            {[...new Set(["", r.orderStatus, ...STATUSES])].map((x) => <option key={x} value={x}>{x || "—"}</option>)}</select></label>
+      </div>
+      {showIssues && r.issues.length > 0 && <p className="mt-2 text-xs text-warn">{r.issues.join(" · ")}</p>}
+    </li>);
 }
